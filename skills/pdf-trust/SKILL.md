@@ -23,7 +23,7 @@ PDF family の trust 層を担う Skill。自前の検証ロジックは持た�
 
 | MCP | 必須/任意 | 役割 |
 |---|---|---|
-| pdf-verify-mcp（**v0.29.0+ 推奨**・出力の形は v0.21.0+ が前提） | **必須** | `evaluate_policy` による 4 値判定・署名検証・改ざん検知・PAdES レベル・PDF/A 検証・PDF/UA 検証（`validate_conformance` の `flavour: "pdfua-1"`）。**v0.10.0 で `verify_integrity` にリビジョン間のオブジェクト単位差分**が入り、**v0.11.0 で PDF/A-4（`pdfa-4` / `pdfa-4e` / `pdfa-4f`）が受けられるようになった**（下記「署名後の変更の特定」）。**v0.15.0 で xref チェーンの歩き方が是正され、追えない `/Prev` を完全なチェーンとして飲み込まなくなった** — 全履歴を約束する legal / medical では**この版以降でないと報告書が書けない**（下記 Phase 2.5 の 2）。**v0.16.0 で `verify_integrity` が `revisionChain` を返すようになった** — それまでは打ち切りが `notes` の英文にしか出ておらず、「全履歴を約束してよいか」を**散文の照合で決めていた**。**v0.17.0 で `revisionCountAgreement` が返るようになった** — `revisionCount`（startxref の個数）と `revisions.length` の食い違いに説明が付いているかをフィールドで読める（下記 Phase 2.5 の 2）。v0.7.0〜0.9 は差分が無いだけで **verdict は同一**（ルール表は不変。advisory は 0.7.1 / 0.8.0 で追加）。v0.7.0 未満は evaluate_policy が無くフォールバック手動判定に縮退。**v0.20.0 で全ツールの報告の先頭に `scope`（判定の射程）が入った** —— 相互参照表を組み直した文書かどうかがここでしか分からない（Phase 1.5）。**v0.20.0 で、条文を名指しする拒否の `code` が `INTERNAL_ERROR` から `PARSE_FAILED` に変わった** —— それ以前は所見と故障が同じ code で返っていた。**v0.21.0 で `verify_signatures` と `detect_pades_level` の JSON の最上位が配列から辞書になった**（`{ scope, signatures: [...] }` / `{ scope, levels: [...] }`）。署名の一覧だけを読んでいると、一覧が不完全であることに気づけないため。**v0.29.0 で JSON の応答を文字数で切らなくなった** — それまでは 25,000 文字で構造の途中で切れ、`isError: false` のまま読めない本文が届いていた。代わりに配列ごとに件数の上限（署名・リビジョン 32、違反・結果 200）が掛かり、切ったときは配列の隣に `xxxTruncated: { returned, total }` が出る（下記 Phase 2.5 の表）。**v0.27.0 で失効と検証時刻の判定が ISO 32000-2 §12.8.3.4.5・§12.8.3.4.6 に合わせて変わり、v0.28.0 で失効情報の鮮度（`revocation_freshness`）が入った**（下記の失効確認の引数と POL-CAUTION-REVOKED-AFTER-SIGNING の行）。v0.26.x 以前は、タイムスタンプが失効より前を示す署名も `invalid` と返す。**v0.30.0 で `evaluate_policy` の `facts.content`（内容目録）と 2 つのルール `POL-CAUTION-REDACT-PENDING` / `POL-CAUTION-ACTIVE-CONTENT` が入った** —— Redact 注釈の残存（黒塗り未完了）と、文書が持つ動くアクション（JavaScript / Launch / GoToR / SubmitForm）が判定に乗る（下記 Phase 2 の表）。それ以前の版ではこの 2 つは判定に入らず、`facts.content` も無い |
+| pdf-verify-mcp（**v0.29.0+ 推奨**・出力の形は v0.21.0+ が前提） | **必須** | `evaluate_policy` による 4 値判定・署名検証・改ざん検知・PAdES レベル・PDF/A 検証・PDF/UA 検証（`validate_conformance` の `flavour: "pdfua-1"`）。**v0.10.0 で `verify_integrity` にリビジョン間のオブジェクト単位差分**が入り、**v0.11.0 で PDF/A-4（`pdfa-4` / `pdfa-4e` / `pdfa-4f`）が受けられるようになった**（下記「署名後の変更の特定」）。**v0.15.0 で xref チェーンの歩き方が是正され、追えない `/Prev` を完全なチェーンとして飲み込まなくなった** — 全履歴を約束する legal / medical では**この版以降でないと報告書が書けない**（下記 Phase 2.5 の 2）。**v0.16.0 で `verify_integrity` が `revisionChain` を返すようになった** — それまでは打ち切りが `notes` の英文にしか出ておらず、「全履歴を約束してよいか」を**散文の照合で決めていた**。**v0.17.0 で `revisionCountAgreement` が返るようになった** — `revisionCount`（startxref の個数）と `revisions.length` の食い違いに説明が付いているかをフィールドで読める（下記 Phase 2.5 の 2）。v0.7.0〜0.9 は差分が無いだけで **verdict は同一**（ルール表は不変。advisory は 0.7.1 / 0.8.0 で追加）。v0.7.0 未満は evaluate_policy が無くフォールバック手動判定に縮退。**v0.20.0 で全ツールの報告の先頭に `scope`（判定の射程）が入った** —— 相互参照表を組み直した文書かどうかがここでしか分からない（Phase 1.5）。**v0.20.0 で、条文を名指しする拒否の `code` が `INTERNAL_ERROR` から `PARSE_FAILED` に変わった** —— それ以前は所見と故障が同じ code で返っていた。**v0.33.0 でエラー応答が family の形になる** —— `PARSE_FAILED` は `INVALID_PDF`、`FILE_NOT_FOUND` は `DOC_NOT_FOUND`、`suggestion` は `hint`、`error` は `true` から英語の 1 文に変わる。0.33.x のあいだは旧名も併記される（下記 Phase 2 の後の 🔴）。**v0.21.0 で `verify_signatures` と `detect_pades_level` の JSON の最上位が配列から辞書になった**（`{ scope, signatures: [...] }` / `{ scope, levels: [...] }`）。署名の一覧だけを読んでいると、一覧が不完全であることに気づけないため。**v0.29.0 で JSON の応答を文字数で切らなくなった** — それまでは 25,000 文字で構造の途中で切れ、`isError: false` のまま読めない本文が届いていた。代わりに配列ごとに件数の上限（署名・リビジョン 32、違反・結果 200）が掛かり、切ったときは配列の隣に `xxxTruncated: { returned, total }` が出る（下記 Phase 2.5 の表）。**v0.27.0 で失効と検証時刻の判定が ISO 32000-2 §12.8.3.4.5・§12.8.3.4.6 に合わせて変わり、v0.28.0 で失効情報の鮮度（`revocation_freshness`）が入った**（下記の失効確認の引数と POL-CAUTION-REVOKED-AFTER-SIGNING の行）。v0.26.x 以前は、タイムスタンプが失効より前を示す署名も `invalid` と返す。**v0.30.0 で `evaluate_policy` の `facts.content`（内容目録）と 2 つのルール `POL-CAUTION-REDACT-PENDING` / `POL-CAUTION-ACTIVE-CONTENT` が入った** —— Redact 注釈の残存（黒塗り未完了）と、文書が持つ動くアクション（JavaScript / Launch / GoToR / SubmitForm）が判定に乗る（下記 Phase 2 の表）。それ以前の版ではこの 2 つは判定に入らず、`facts.content` も無い |
 | pdf-reader-mcp（**v0.10.0+ 推奨**） | 任意（**位置特定が要るなら実質必須**） | 署名フィールド構造・メタデータ。**v0.10.0 の `locate_objects`** で「変わったオブジェクト」を「ページ + 矩形」に落とせる。※ PDF/UA 検証は verify の `validate_conformance` へ移管済み（reader の `validate_tagged` / `validate_metadata` は 0.17.0 で削除済み） |
 | pdf-spec-mcp | 任意 | 逸脱時の ISO 32000 根拠引用 |
 | houki-egov / houki-nta / tax-law / labor-law | 任意 | 法令根拠（プロファイルが指定） |
@@ -125,9 +125,32 @@ certificatePath 等）を取得する。解釈の背景知識として次の表�
 | POL-CAUTION-ACTIVE-CONTENT（pdf-verify-mcp 0.30.0+） | ECMAScript（`/S /JavaScript`）・Launch・リモート Go-To（GoToR / GoToE）・SubmitForm / ImportData のアクションが文書にある。`facts.content.actions` に ISO 32000-2 §12.8.7 Table 264 の数え方で件数が出る。理由文に「開いたときに走る」とあれば、カタログに `/OpenAction` か `/AA` がある | 種類ごとの件数を転記する。「何をするスクリプトか」は verify も読んでいないので、**書かない**（言えるのは「ある」「何バイトある」まで）。Launch はアプリケーションの起動、SubmitForm はデータの外部送信なので、受入前に送付元へ用途を確認する。URI アクションは判定を変えず、advisory にホストが列挙される — リンク先のホストを転記する |
 
 🔴 **ツールが `isError` を返したとき、それが「調べられなかった」とは限らない。**
-`code: "PARSE_FAILED"` で、`message` が条文を名指ししている（`§7.5.4` など）なら、
-それは **文書についての所見**である —— その文書は ISO 32000 の構造条文に反していて、
-書かれたとおりには読めない。`suggestion` にもそう書いてある
+分岐は `code` で行う。pdf-verify-mcp は 0.33.0 でエラー応答を family の形と語彙
+（pdf-agent-stack の `docs/specs/06` §2.3）に合わせる（pdf-verify-mcp#35）。
+0.33.x（移行の版）は新しい名前と旧い名前を両方返し、その次の minor で旧い名前を外す。
+**どの版から届いても同じ扱いになるように、次の 2 つの表の両方の列を読む。**
+
+| 読む項目 | 0.33.0 以降 | 0.32.x 以前 |
+|---|---|---|
+| 状況のコード | `code`（共通語彙）。0.33.x だけ旧名が `detail.legacyCode` にもある | `code`（旧名） |
+| 人が読む 1 文 | `error`（文字列） | `message`（`error` は `true`） |
+| 受け側への案内 | `hint`。取れる手があれば `next_actions[{ action, reason, example? }]` | `suggestion` |
+| 再試行してよいか | `retryable`（常にある） | 無い |
+
+`error` が文字列ならそれを、`true` なら `message` を「1 文」として読む。
+`hint` が無ければ `suggestion` を読む。
+
+| `code`（0.33.0 以降） | 同じ状況の旧名（0.32.x 以前） | Trust Report での扱い |
+|---|---|---|
+| `INVALID_PDF` | `PARSE_FAILED` | 1 文が条文を名指ししていれば（`§7.5.4` など）**文書についての所見**。下記 |
+| `DOC_NOT_FOUND` | `FILE_NOT_FOUND` | 未実施項目。渡したパスにファイルが無い。パスを確かめて呼び直す |
+| `INVALID_ARGUMENT` | `MISSING_PATH`・`RELATIVE_PATH`・`NOT_A_FILE`・`INVALID_FLAVOUR`（0.33.0 以降は旧名が `detail.reason` に入る） | 未実施項目。引数を直して呼び直す |
+| `INTERNAL_ERROR` | `INTERNAL_ERROR` | 未実施項目。サーバ側で落ちたときだけに使われる |
+
+`INVALID_PDF`（旧 `PARSE_FAILED`）で 1 文が条文を名指ししているなら、それは
+**文書についての所見**である —— その文書は ISO 32000 の構造条文に反していて、
+書かれたとおりには読めない。PDF でないファイルや 0 バイトのファイルも、
+`no %PDF- header found (§7.5.2)` としてここに入る。`hint`（旧 `suggestion`）にもそう書いてある
 （"This is a finding about the file, not a failure of this server"）。
 
 **これを「未実施項目（ツール未接続・取得失敗）」に入れてはいけない。**
@@ -135,9 +158,12 @@ certificatePath 等）を取得する。解釈の背景知識として次の表�
 **壊れた文書ほど無罪になる。** 根拠の表に「構造が条文に反していて読めない
 （§X.Y.Z）」と書き、recommendation に反映する。
 
-`code: "INTERNAL_ERROR"` は本当にサーバ側で落ちたときだけ。こちらは未実施項目でよい。
-（v0.19.0 以前は条文の拒否も `INTERNAL_ERROR` で返っていた。`message` に `§` が
-含まれているかで見分ける。）
+旧い版で知っておく例外が 2 つある。
+
+- v0.19.0 以前は、条文の拒否も `INTERNAL_ERROR` で返っていた。`message` に `§` が
+  含まれているかで見分ける
+- v0.32.x 以前の `validate_clauses` は、存在しないパスを `PARSE_FAILED` で返す（pdf-verify-mcp#32）。
+  `message` に `ENOENT` があり `§` が無い。これは所見ではなく、`FILE_NOT_FOUND` と同じ未実施項目として扱う
 
 indeterminate の切り分け: cms の error / notes を読む → SubFilter 未対応
 （adbe.pkcs7.sha1 等）か、CMS パース失敗か、暗号化で復号できないか。pdf-reader-mcp が
@@ -346,7 +372,7 @@ family 自身**である。だから「veraPDF はこう言った」のような
 - <PAdES に言及したなら必ず: 「PAdES レベルは構造からの観測であり、ETSI EN 319 142 の原文照合ではない」>
 - <PDF/A に言及したなら必ず: 「判定者は veraPDF。ISO 19005 の条文は確認していない」>
 - <scope.reconstructed が true なら必ず: 「相互参照表は verify が組み直したもので、ファイルが持っているものではない。以下の判定はその表の上での話」>
-- <未実施項目（ツール未接続・取得失敗）。**条文を名指しする PARSE_FAILED はここに入れない** —— それは所見であって未実施ではない>
+- <未実施項目（ツール未接続・取得失敗・`DOC_NOT_FOUND`・`INVALID_ARGUMENT`）。**条文を名指しする `INVALID_PDF`（旧 `PARSE_FAILED`）はここに入れない** —— それは所見であって未実施ではない>
 - <Redact 注釈が残っていたなら必ず: 「黒塗りの対象だった内容はファイル内に残っている。本レポートはその内容を取り出していない」>
 - <JavaScript があったなら必ず: 「スクリプトの中身は読んでいない。何をするかは言えない」>
 
