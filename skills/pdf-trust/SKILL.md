@@ -32,11 +32,21 @@ pdf-verify-mcp が未接続なら監査は成立しない。その旨を伝え�
 の接続を案内して停止する。任意 MCP が無い場合は縮退動作し、レポートの該当項目に
 「未実施（ツール未接続）」と明記する — 黙って項目を落とすと「チェック済みで問題なし」と誤読される。
 
+**読むフォルダーの設定が要る**（pdf-verify-mcp 0.36.0〜、pdf-reader-mcp 0.35.0〜）。2 つのサーバーは、
+利用者がサーバーの起動時に設定したフォルダーの中のファイルだけを読む。設定は、環境変数
+`PDF_INPUT_DIRS`（読むフォルダー）と `PDF_OUTPUT_DIR`（pdf-writer-mcp が書くフォルダー。verify と
+reader もここを読める）、または 3 サーバー共通の `~/.config/pdf-agent-stack/config.json`
+（`inputDirs`・`outputDir`）で行う。設定が無いと、ファイルのパスを取る呼び出しはすべて
+`INVALID_ARGUMENT`（`detail.reason: LOCATIONS_NOT_SET`）で断られ、`initialize` の `instructions` は
+`IMPORTANT — NOT CONFIGURED` で始まる。このときは**利用者に設定を依頼して停止する**。別のパスを
+試して回り込まない。エージェントが設定を書き換えることもしない。
+
 ## 手順
 
 ### Phase 0 — 目的とプロファイルの特定
 
-ファイルパス（絶対パス）と利用目的を確認し、プロファイルを選ぶ。目的が不明瞭でも
+ファイルパスと利用目的を確認し、プロファイルを選ぶ。ファイルは、設定されたフォルダーの中の
+絶対パスか、フォルダーからの相対パス（`contracts/signed.pdf`）で渡す。目的が不明瞭でも
 文書種別から推定できることが多い。推定した場合はレポートに推定根拠を書く。
 
 | プロファイル | 想定文書 | 参照 |
@@ -143,9 +153,16 @@ certificatePath 等）を取得する。解釈の背景知識として次の表�
 | `code`（0.33.0 以降） | 同じ状況の旧名（0.32.x 以前） | Trust Report での扱い |
 |---|---|---|
 | `INVALID_PDF` | `PARSE_FAILED` | 1 文が条文を名指ししていれば（`§7.5.4` など）**文書についての所見**。下記 |
-| `DOC_NOT_FOUND` | `FILE_NOT_FOUND` | 未実施項目。渡したパスにファイルが無い。パスを確かめて呼び直す |
-| `INVALID_ARGUMENT` | `MISSING_PATH`・`RELATIVE_PATH`・`NOT_A_FILE`・`INVALID_FLAVOUR`（0.33.0 以降は旧名が `detail.reason` に入る） | 未実施項目。引数を直して呼び直す |
+| `DOC_NOT_FOUND` | `FILE_NOT_FOUND` | 未実施項目。渡したパスにファイルが無い。パスを確かめて呼び直す。`detail.reason` が `NOT_FOUND_IN_LOCATIONS`（0.36.0〜）なら、相対パスが設定されたどのフォルダーにも無い。ファイル名とフォルダーを利用者に確かめる |
+| `INVALID_ARGUMENT`（`detail.reason: LOCATIONS_NOT_SET`。0.36.0〜） | 無い | **監査そのものが未実施。** 読むフォルダーが設定されていない。利用者に設定を依頼して停止する（`hint` と `detail.configPath` に、設定を書く場所がある）。設定の後はクライアントの再起動が要る。判定が出ていないので、recommendation は書かない |
+| `INVALID_ARGUMENT`（`detail.reason: OUTSIDE_LOCATIONS`。0.36.0〜） | 無い | そのファイルの監査は未実施。渡したパスが、設定されたフォルダーの外にある（設定の値は `detail.inputDirs`・`detail.outputDir`）。フォルダーの中のパスに直すか、利用者にファイルの移動かフォルダーの追加を依頼する。**別のパスを探して回り込まない** |
+| `INVALID_ARGUMENT`（上の 2 行以外） | `MISSING_PATH`・`RELATIVE_PATH`・`NOT_A_FILE`・`INVALID_FLAVOUR`（0.33.0 以降は旧名が `detail.reason` に入る） | 未実施項目。引数を直して呼び直す |
 | `INTERNAL_ERROR` | `INTERNAL_ERROR` | 未実施項目。サーバ側で落ちたときだけに使われる |
+
+pdf-reader-mcp（0.35.0〜）も、同じ 2 つの `detail.reason` で断る。reader の `detail` のキーは
+`input_dirs`・`output_dir`・`config_path` で、verify の `inputDirs`・`outputDir`・`configPath` と綴りが違う
+（reader 0.36.0 と verify 0.36.2 の応答で確かめた）。扱いは同じで、reader を使う項目
+（署名フィールドの構造、`locate_objects` での位置特定）を「未実施（読むフォルダーの設定）」と書く。
 
 `INVALID_PDF`（旧 `PARSE_FAILED`）で 1 文が条文を名指ししているなら、それは
 **文書についての所見**である —— その文書は ISO 32000 の構造条文に反していて、
@@ -372,7 +389,7 @@ family 自身**である。だから「veraPDF はこう言った」のような
 - <PAdES に言及したなら必ず: 「PAdES レベルは構造からの観測であり、ETSI EN 319 142 の原文照合ではない」>
 - <PDF/A に言及したなら必ず: 「判定者は veraPDF。ISO 19005 の条文は確認していない」>
 - <scope.reconstructed が true なら必ず: 「相互参照表は verify が組み直したもので、ファイルが持っているものではない。以下の判定はその表の上での話」>
-- <未実施項目（ツール未接続・取得失敗・`DOC_NOT_FOUND`・`INVALID_ARGUMENT`）。**条文を名指しする `INVALID_PDF`（旧 `PARSE_FAILED`）はここに入れない** —— それは所見であって未実施ではない>
+- <未実施項目（ツール未接続・取得失敗・`DOC_NOT_FOUND`・`INVALID_ARGUMENT`。読むフォルダーの設定が理由なら、`LOCATIONS_NOT_SET` か `OUTSIDE_LOCATIONS` かを書く）。**条文を名指しする `INVALID_PDF`（旧 `PARSE_FAILED`）はここに入れない** —— それは所見であって未実施ではない>
 - <Redact 注釈が残っていたなら必ず: 「黒塗りの対象だった内容はファイル内に残っている。本レポートはその内容を取り出していない」>
 - <JavaScript があったなら必ず: 「スクリプトの中身は読んでいない。何をするかは言えない」>
 
