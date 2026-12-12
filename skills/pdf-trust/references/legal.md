@@ -5,7 +5,7 @@
 
 ## 必須チェック
 
-1. `verify_signatures` — trust_anchors 推奨。`check_revocation` は可能なら `online`
+1. `verify_signatures` — 信頼アンカーの設定を推奨（利用者がサーバーに設定する。SKILL.md の Phase 0）。`check_revocation` は可能なら `online`
    （証拠として使う前提なら失効確認の記録自体に価値がある。実行前にユーザーに確認）
 2. `verify_integrity` — 増分更新の全履歴を報告に含める（どの時点で何が足されたかは
    証拠評価の材料になる）。**verify v0.10.0+ なら `revisions[]` でリビジョンごとの

@@ -143,7 +143,7 @@ pdf-trust-skill/
 
 ## Design notes
 
-- Verdict interpretation is grounded in the actual observed behavior of `pdf-verify-mcp` (e.g. a self-signed leaf passed as a trust anchor yields *untrusted: not a CA certificate*; re-encrypting a signed PDF legitimately breaks its signature).
+- Verdict interpretation is grounded in the actual observed behavior of `pdf-verify-mcp` (e.g. a self-signed leaf configured as a trust anchor yields *untrusted: not a CA certificate*; re-encrypting a signed PDF legitimately breaks its signature).
 - The skill never lets Claude infer validity from structure alone — every authenticity claim must cite an MCP verification result.
 - Statute citations must come from houki MCPs (primary sources with URLs), never from model memory.
 
