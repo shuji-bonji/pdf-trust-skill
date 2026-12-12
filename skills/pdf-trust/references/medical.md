@@ -6,7 +6,7 @@
 ## 必須チェック
 
 1. **署名必須** — 未署名の診療文書は human_review_required
-2. `verify_signatures` — trust_anchors（医療機関・HPKI 系 CA）推奨
+2. `verify_signatures` — 信頼アンカー（医療機関・HPKI 系 CA）の設定を推奨（利用者がサーバーに設定する。SKILL.md の Phase 0）
 3. `verify_integrity` — 署名後変更は原則すべて注記（検査値の書き換えは一文字でも重大）。
    **verify v0.10.0+ なら `objectChangesAfterLastSignature` でオブジェクト番号・型・役割まで、
    reader v0.10.0+ の `locate_objects` を併用すればページと矩形まで書く**（SKILL.md「Phase 2.5」）。
