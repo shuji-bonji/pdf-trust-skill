@@ -188,9 +188,11 @@ certificatePath 等）を取得する。解釈の背景知識として次の表�
 | `INVALID_ARGUMENT`（上の 2 行以外） | `MISSING_PATH`・`RELATIVE_PATH`・`NOT_A_FILE`・`INVALID_FLAVOUR`（0.33.0 以降は旧名が `detail.reason` に入る） | 未実施項目。引数を直して呼び直す |
 | `INTERNAL_ERROR` | `INTERNAL_ERROR` | 未実施項目。サーバ側で落ちたときだけに使われる |
 
-pdf-reader-mcp（0.35.0〜）も、同じ 2 つの `detail.reason` で断る。reader の `detail` のキーは
-`input_dirs`・`output_dir`・`config_path` で、verify の `inputDirs`・`outputDir`・`configPath` と綴りが違う
-（reader 0.36.0 と verify 0.36.2 の応答で確かめた）。扱いは同じで、reader を使う項目
+pdf-reader-mcp（0.35.0〜）も、同じ 2 つの `detail.reason` で断る。reader 0.36.1 からは、`detail` の
+項目名も verify と同じ `inputDirs`・`outputDir`・`configPath` になった。reader 0.35.0・0.36.0 は旧名
+（`input_dirs`・`output_dir`・`config_path`）だけを返すので、reader の `detail` は新しい名前を読み、
+無ければ旧名を読む（0.36.1 は両方を同じ値で返す。reader 0.36.0・0.36.1 と verify 0.37.0 の応答で
+確かめた）。扱いは同じで、reader を使う項目
 （署名フィールドの構造、`locate_objects` での位置特定）を「未実施（読むフォルダーの設定）」と書く。
 
 `INVALID_PDF`（旧 `PARSE_FAILED`）で 1 文が条文を名指ししているなら、それは
