@@ -9,7 +9,7 @@
    可能性を注記。それは電子署名ではない）
 2. `verify_signatures` — 信頼アンカーの設定を強く推奨（pdf-verify-mcp 0.36.0〜は引数では渡せない。
    利用者がサーバーに設定する。SKILL.md の Phase 0）。相手方の CA / 電子契約サービスの CA
-   証明書の入手と設定をユーザーに促す。`check_revocation: "embedded"` で始め、失効情報が
+   証明書の入手と設定をユーザーに促す。`checkRevocation: "embedded"` で始め、失効情報が
    unknown なら `online` の実行可否をユーザーに確認
 3. `verify_integrity` — 署名後の増分更新を確認。連署（複数署名）は正常。
    DocMDP 違反は human_review_required。**verify v0.10.0+ なら `revisions[]` の
