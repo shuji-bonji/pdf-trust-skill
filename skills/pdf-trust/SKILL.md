@@ -1,6 +1,6 @@
 ---
 name: pdf-trust
-description: PDF の信頼性監査オーケストレーション。受け取った PDF（契約書・請求書・診療文書・申告書・行政文書など）が「本物か・信用してよいか・改ざんされていないか」を、pdf-verify-mcp を軸に pdf-reader-mcp / pdf-spec-mcp / houki 系 MCP を編成して監査し、推奨判定付きの Trust Report を返す。4 値判定は pdf-verify-mcp の evaluate_policy（決定論的ルールエンジン）が下し、Skill は発火ルールの解説・推奨アクション・法令根拠を担う。ユーザーが「この PDF は信用できる？」「署名を確認して」「受入監査して」「改ざんされてない？」「電子署名の有効性」「長期保存（電帳法・PDF/A・LTV）できるか」「取引先から届いた PDF のチェック」などに言及したら、単発のツール呼び出しで済ませず必ずこの Skill を使う。複数 PDF の一括監査にも使う。
+description: 受け取った PDF が本物か・信用してよいか・改ざんされていないかを監査するときに使う。「この PDF は信用できる？」「署名を確認して」「改ざんされてない？」「受入監査して」「取引先から届いた PDF のチェック」では、単発のツール呼び出しで済ませず必ずこの Skill を使う。契約書・請求書・診療文書・申告書・行政文書などを、pdf-verify-mcp を軸に pdf-reader-mcp / pdf-spec-mcp / houki 系 MCP を編成して監査し、推奨判定付きの Trust Report を返す。4 値判定は pdf-verify-mcp の evaluate_policy（決定論的ルールエンジン）が下し、Skill は発火ルールの解説・推奨アクション・法令根拠を担う。「電子署名の有効性」「長期保存（電帳法・PDF/A・LTV）できるか」や、複数 PDF の一括監査にも使う。
 ---
 
 # pdf-trust — ドメイン別 PDF 信頼性監査
