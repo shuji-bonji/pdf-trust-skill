@@ -12,6 +12,8 @@
    証明書の入手と設定をユーザーに促す。`checkRevocation: "embedded"` で始め、失効情報が
    unknown なら `online` の実行可否をユーザーに確認
 3. `verify_integrity` — 署名後の増分更新を確認。連署（複数署名）は正常。
+   **一括監査でも省かない**（SKILL.md の Phase 1 の一括の段落）。未署名で増分更新が 0 なら、
+   evaluate_policy の facts を根拠にしてよい。
    DocMDP 違反は human_review_required。**verify v0.10.0+ なら `revisions[]` の
    `role` で連署と本文追記を読み分けられる**（署名辞書 + widget + AcroForm が増えていれば連署、
    注釈やページのコンテンツストリームが書き換わっていれば追記）。

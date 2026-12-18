@@ -122,6 +122,14 @@ firedRules / advisories を「なぜこの判定になったか」の解説材�
 ファイル（reject / human_review_required）を特定し、Phase 2 以降の深掘りは
 問題のあるファイルに絞る（全件深掘りは時間と文脈の無駄遣い）。
 
+🔴 **ただし、プロファイルの references が「必須チェック」に挙げるものは、一括でも省かない。**
+evaluate_policy の facts で答えが出ている項目は、facts を根拠にしてよい。evaluate_policy は
+内部で verify_integrity と同じ検査を行うので、たとえば contract の `verify_integrity` は、
+`facts.signatureCount` が 0、`facts.incrementalUpdateCount` が 0、`scope.chainStop.kind` が
+`complete` なら「署名後の増分更新なし（evaluate_policy の facts で確認）」と書ける。
+facts で答えが出ない必須チェックは、問題が無かったファイルにも実行する。
+実行しなかったチェックは、一括の表に「未実施」と理由を書く（「問題なし」と書かない）。
+
 ### Phase 1.5 — 読んだ範囲を確かめる（verify v0.20.0+）
 
 **判定を読む前に `scope` を読む。** v0.20.0 から 5 本、v0.21.0 から 7 本すべての
