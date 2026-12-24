@@ -45,7 +45,7 @@ The PDF family follows a simple rule: **deterministic computation (cryptography,
 
 ## What an audit looks like
 
-1. **Profile selection** — infer the document domain (contract, invoice, medical record, …) and load the matching profile from `references/`
+1. **Profile selection** — use the profile the user names; otherwise infer the document domain (contract, invoice, medical record, …) from the request, then from the content (`summarize`'s first-page preview and the title), and load the matching profile from `references/`. A file name alone never decides the profile. When the grounds are weak, the audit runs with `general` and the report says so on its first line. When the profile was inferred, `evaluate_policy` is also run with `general`, and the report notes it if the two verdicts differ
 2. **Verification & verdict** (all files) — `evaluate_policy` with the chosen profile: it runs `verify_signatures` / `verify_integrity` / `detect_pades_level` (plus `validate_conformance` for preservation profiles) internally and returns the verdict with fired rule IDs. Same file + same profile = same verdict, immune to LLM drift
 3. **Interpretation** — explain each fired rule with the built-in table (e.g. *POL-CAUTION-TRUST-NOT-EVALUATED means cryptographic integrity only, signer identity unverified*), deep-diving with individual tools where needed
 4. **Profile checks** — e.g. signing-time cross-check for contracts, PDF/UA for medical/government (checks `evaluate_policy` doesn't cover)
