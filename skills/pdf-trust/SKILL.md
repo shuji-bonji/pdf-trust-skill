@@ -25,7 +25,7 @@ PDF family の trust 層を担う Skill。自前の検証ロジックは持た�
 
 1. 対象のファイルごとに `pdf-verify-mcp: evaluate_policy` を呼ぶ（Phase 1）。
 2. 判定を読む前に、応答の `scope` を読む（Phase 1.5）。
-3. `verdict` は書き換えずにそのまま引用する。署名や項目が「無い」ことと「読めなかった」こと（値が `null`、`scope.chainStop.kind` が `complete` でない）を分けて書く。
+3. `verdict` は書き換えずにそのまま引用する。署名や項目が「無い」ことと「読めなかった」こと（値が `null`、`scope.chainStop.kind` が `complete` でない、`scope.afterEof.objects` が 1 以上）を分けて書く。
 4. 下の「依頼の形と報告の型」から型を選んで報告する。
 
 ### 依頼の形と報告の型
@@ -45,7 +45,7 @@ PDF family の trust 層を担う Skill。自前の検証ロジックは持た�
 
 - 根拠: `evaluate_policy`（プロファイル: <profile>（<根拠の種類。Phase 0>）、verdict: <そのまま>、発火ルール: <POL-... の列挙>）、<問いに使ったほかの呼び出しと、その応答の項目>
 - <プロファイルを推定し、`general` での `verdict` が違ったときだけ: 「プロファイルは推定。`general` での判定は <verdict>」。根拠が弱くて `general` で進めたときは: 「プロファイルを指定すれば判定が変わり得る」>
-- 読んだ範囲: <`scope` の要約。`reconstructed` が true、または `chainStop.kind` が `complete` でなければ必ず書く>
+- 読んだ範囲: <`scope` の要約。`reconstructed` が true、`recovered` が true、`chainStop.kind` が `complete` でない、`afterEof.objects` が 1 以上、のどれかなら必ず書く。`afterEof.objects` が 1 以上のときは、答えが前の版についてのものであることと、完全なファイルの入手を促すことも書く>
 - 行わなかったこと: <1 行。例: 失効の確認、署名後の変更の特定、プロファイル別のチェック、法令の照合>
 
 文書全体の監査（Trust Report）が必要なときは、「受入監査して」と頼んでください。
@@ -250,7 +250,7 @@ certificatePath 等）を取得する。解釈の背景知識として次の表�
 | POL-CAUTION-TRUST-NOT-EVALUATED | 暗号学的完全性のみ確認。**署名者の身元は未評価** | 必ずその旨を明記。verify に信頼アンカーが 1 つも設定されていない状態である。相手方の CA 証明書を入手して設定する方法（Phase 0）を案内する |
 | （何も発火せず trust_and_use） | 完全性 + 署名者身元 + 失効とも確認 | 最良の状態 |
 | POL-CAUTION-TRUST-UNTRUSTED | 署名は有効だが、チェーンが設定されたアンカーに到達しない | 中間 CA 不足か、アンカー相違。trust.detail を確認。**この文書の相手の CA が、設定に入っているか**を利用者に確かめる —— 別の相手のためのアンカーだけが設定されているときも、この行が発火する（Phase 0）。「署名者が信頼できない」とは書かない |
-| POL-REJECT-INVALID / POL-REJECT-REVOKED | ダイジェスト不一致・署名検証失敗・失効 | 原因を verify_signatures の notes で特定して解説。pdf-verify-mcp 0.27.0 以降、失効（`revoked`）の署名は `verdict: indeterminate` になり、POL-REVIEW-INDETERMINATE も同時に出る。「改ざん」とは書かず、「失効より前の署名だと示す材料が無い」と説明する |
+| POL-REJECT-INVALID / POL-REJECT-REVOKED | ダイジェスト不一致・署名検証失敗・失効 | 原因を verify_signatures の notes で特定して解説。pdf-verify-mcp 0.27.0 以降、失効（`revoked`）の署名は `verdict: indeterminate` になり、POL-REVIEW-INDETERMINATE も同時に出る。「改ざん」とは書かず、「失効より前の署名だと示す材料が無い」と説明する。**ファイルが署名したときより短い場合**もここに入る: 署名の `notes` に `ByteRange out of bounds for file of N bytes` があり、`bytesAfterSignedRange` が負の数で、`scope.recovered` が `true`・`scope.refusal` が §7.5.5（ファイルの最後の行は `%%EOF`）を名指ししている。このときは「署名が覆うと書いている範囲が、ファイルの長さを超えている。ファイルの終わりが欠けている見込みがある」と書き、完全なファイルの入手を促す。「改ざん」とも「途中で切れた」とも断定しない。ほかの署名が `valid` なら、その結果も署名ごとに書く |
 | POL-REVIEW-INDETERMINATE | 未対応形式 or 検証未完了 | 下記の切り分けへ |
 | POL-REVIEW-UNSIGNED-REQUIRED / POL-CAUTION-UNSIGNED | 真正性の技術的裏付けなし | 入手経路など他の補強手段を提案 |
 | POL-REVIEW-SIGNATURES-NOT-READ | 署名を探しきれなかった。**「署名なし」ではない。** 理由は 3 つあり、`reason` と `facts.note` が名指しする: (1) 暗号化されていて鍵を導けない、(2) 相互参照表を組み直し、参照先のオブジェクトがファイルに無い（`scope.missingObjects`）、(3) 最後の `%%EOF` の後ろにオブジェクトの定義がある（`scope.afterEof.objects` が 1 以上。pdf-verify-mcp 0.48.0+） | (1) はパスワードの入手、(2)(3) は完全なファイルの入手を促す。(3) は ISO 32000-2 の要求から出る判定ではなく、verify の方針である（§7.5.5 が求めるのは、ファイルの最後の行が `%%EOF` だけであること）。「増分更新が途中で切れた」は見立てとして書き、断定しない。(3) で署名が見つかっているとき（`facts.signatures` が配列）は、その署名の検証結果を前の版のものとして報告し、後から足された署名や変更が欠けているかもしれないと書く。`facts.signatures` が `null` のときは、署名の有無を書かない |
@@ -364,7 +364,8 @@ indeterminate の切り分け: cms の error / notes を読む → SubFilter 未
 
    | `revisionCountAgreement` | 意味 | 書いてよいこと |
    |---|---|---|
-   | `status: "agree"` | 2 つの数が一致 | 数をそのまま引用できる |
+   | `status: "agree"` + `causes: []` | 2 つの数が一致 | 数をそのまま引用できる |
+   | `status: "agree"` + `causes: ["chain-incomplete"]` | 2 つの数は一致しているが、チェーンは全部を読めていない。`causes` はファイルから読めた事実なので、`status` が `agree` でも空とは限らない。最後の `%%EOF` の後ろにオブジェクトの定義があるとき（`scope.afterEof.objects` が 1 以上。pdf-verify-mcp 0.48.0+）がこの形になる | 数を「保存回数」として引用しない。「読めた範囲では N 回。その後ろに、読めていない追記がある見込み」と書く。どちらの端が欠けたかは `revisionChain.missing` |
    | `status: "accounted"` + `causes: ["linearised"]` | 線形化（1 回の保存が xref を 2 つ持つ）。1 リビジョンに併合済み | 「startxref は N 個だが、線形化のため保存は N−1 回」 |
    | `status: "accounted"` + `causes: ["chain-incomplete"]` | チェーンが全セクションに到達していない。**どちらの端が欠けたかは `revisionChain.missing`**（ここでは繰り返されない） | 数の差を打ち切りの帰結として報告する |
    | `status: "unaccounted"` | **歩き切っていて線形化でもないのに数が合わない** = 歩いたチェーンが到達しない `startxref` がファイルにある | 「差分未説明」として human_review 対象に含める |
@@ -487,7 +488,7 @@ family 自身**である。だから「veraPDF はこう言った」のような
 
 | 検査 | 結果 | 根拠ツール | 規範根拠 |
 |---|---|---|---|
-| **読んだ範囲** | <scope.reconstructed が true なら「相互参照表は verify が組み直した推測」。chainStop が complete でなければその旨。両方なければ「ファイルの相互参照表どおりに読めた」> | すべてのツールの `scope` | — |
+| **読んだ範囲** | <scope.reconstructed が true なら「相互参照表は verify が組み直した推測」。chainStop が complete でなければその旨。scope.afterEof.objects が 1 以上なら「最後の `%%EOF` の後ろにオブジェクトの定義が N 個（M バイト）あり、読んだのはその前の版」。scope.recovered が true なら scope.refusal が名指しする条文。どれにも当たらなければ「ファイルの相互参照表どおりに読めた」> | すべてのツールの `scope` | — |
 | 総合判定（発火ルール: <POL-... の列挙>） | ... | evaluate_policy | — |
 | 署名の暗号学的有効性 | ... | evaluate_policy (facts) / verify_signatures | — |
 | 署名者の身元（信頼チェーン） | ... | verify_signatures (trust) | — |
@@ -521,6 +522,7 @@ family 自身**である。だから「veraPDF はこう言った」のような
 - <PAdES に言及したなら必ず: 「PAdES レベルは構造からの観測であり、ETSI EN 319 142 の原文照合ではない」>
 - <PDF/A に言及したなら必ず: 「判定者は veraPDF。ISO 19005 の条文は確認していない」>
 - <scope.reconstructed が true なら必ず: 「相互参照表は verify が組み直したもので、ファイルが持っているものではない。以下の判定はその表の上での話」>
+- <scope.afterEof.objects が 1 以上なら必ず: 「最後の `%%EOF` の後ろにオブジェクトの定義がある。増分更新の途中で切れたファイルという見立てで、断定はできない。以下の結果は切れる前の版についてのもので、切れた分に署名や変更があったかは分からない」>
 - <未実施項目（ツール未接続・取得失敗・`DOC_NOT_FOUND`・`INVALID_ARGUMENT`。読むフォルダーの設定が理由なら、`LOCATIONS_NOT_SET` か `OUTSIDE_LOCATIONS` かを書く）。**条文を名指しする `INVALID_PDF`（旧 `PARSE_FAILED`）はここに入れない** —— それは所見であって未実施ではない>
 - <Redact 注釈が残っていたなら必ず: 「黒塗りの対象だった内容はファイル内に残っている。本レポートはその内容を取り出していない」>
 - <JavaScript があったなら必ず: 「スクリプトの中身は読んでいない。何をするかは言えない」>
@@ -528,6 +530,7 @@ family 自身**である。だから「veraPDF はこう言った」のような
 ## 推奨アクション
 
 - <相手方の CA 証明書の入手と、verify への設定（利用者が行う）、online 失効確認、LTV 化、人手レビュー対象箇所など>
+- <scope.afterEof.objects が 1 以上、または署名の `notes` に `ByteRange out of bounds` があるなら: 送付元から完全なファイルを入手し、監査をやり直す。信頼アンカーの設定や online の失効確認は、完全なファイルが届いてから行う>
 - <Redact 注釈が残っていたなら: 送付元に黒塗りを適用した版の再送を求める。個人情報を含む文書は、適用済みの版が届くまで受入を保留する>
 - <Launch / SubmitForm があったなら: 送付元に用途を確認する。確認が取れるまで、そのアクションを実行する閲覧環境で開かない>
 ```
