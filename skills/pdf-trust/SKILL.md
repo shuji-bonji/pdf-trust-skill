@@ -58,6 +58,7 @@ Phase 5 の「警告・制限事項」に挙げた必須の行のうち、答え
 1. 2 つのファイルそれぞれに `evaluate_policy` を呼ぶ（上の 1）。
 2. 構造の違いは、pdf-reader-mcp の `compare_structure`（`filePath1`・`filePath2`）で取る。ページ数・PDF の版・暗号化・タグの有無・ページの大きさ・カタログの項目・署名・フォントの違いが 1 回で返る。本文の文字の違いは返らない。
    - 応答の `scope.file1.afterEof`・`scope.file2.afterEof`（pdf-reader-mcp 0.52.0+）を読む。`file1` は `filePath1`、`file2` は `filePath2` のファイルを指す。`objects` が 1 以上のファイルは、最後の `%%EOF` の後ろにオブジェクトの定義があり、増分更新の途中で切れた見込みがある。そのファイルの列の値（`Has Signatures` など）は、切れる前の版の値である。`Has Signatures: false` を「署名が無い」と書かず、違いの表に「このファイルは切れる前の版として読まれた」と書く。JSON に `scope` が無い（Markdown に `After the last %%EOF` の行が無い）ときは、どちらのファイルもこれに当たらない。
+   - 応答の `scope.file1.crossReference`・`scope.file2.crossReference`（pdf-reader-mcp 0.53.0+）も読む。`status` が `rebuilt` のファイルは、相互参照表を読めず、reader がファイルにあるオブジェクトから表を作り直して読んだ。そのファイルの列の値は、ファイルに残っているオブジェクトだけから数えた値である。途中で切れたファイルの見込みがあるので、違いの表に「このファイルは相互参照表を作り直して読まれた」と書き、値の違いを文書の違いと断定しない。
    - 0.51.0 以前の pdf-reader-mcp は、この項目を返さない。そのときは、1 の `evaluate_policy` の `scope.afterEof` で同じことを確かめる。
 3. 片方がもう片方に増分更新を足した版なら、新しいほうの `verify_integrity` で、署名の後に書かれたオブジェクトを特定する（Phase 2.5）。
 4. 報告は、違いの表と、2 つのファイルの `verdict` を並べた表にする。本文の文字の違いを尋ねられたら、pdf-read で両方を読んで比べる。
