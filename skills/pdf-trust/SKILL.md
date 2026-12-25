@@ -221,13 +221,14 @@ facts で答えが出ない必須チェックは、問題が無かったファ�
 **判定を読む前に `scope` を読む。** v0.20.0 から 5 本、v0.21.0 から 7 本すべての
 ツールが報告の先頭に `scope` を返す。**判定ではなく、判定の射程**である。
 
-見るのは 3 つ。
+見るのは 4 つ。
 
 | `scope` | 意味 | 報告に書くこと |
 |---|---|---|
 | **`reconstructed: true`** | 🔴 **相互参照表は verify が組み直したもの**で、ファイルが持っている表ではない | **必ず書く。**「違反なし」も「署名 N 本」も、**推測した表の上での話**である。全履歴・全署名を約束しない |
 | `chainStop.kind !== 'complete'` | チェーンを最後まで歩けていない（`prev-zero` / `unreadable` / `cyclic` / `malformed`） | 古いリビジョンが読めていない可能性を書く。`verify_integrity` の `revisionChain` と合わせて読む |
 | `encrypted: true` かつ `authenticated: false` | 鍵が導けず、**オブジェクトを 1 つも読んでいない** | 「調べた結果として問題なし」ではない。パスワードの入手を促す |
+| **`afterEof.objects` が 1 以上**（pdf-verify-mcp 0.48.0+） | 🔴 最後の `%%EOF` の後ろに、オブジェクトの定義（`N G obj`）がある。**増分更新の途中で切れたファイルの見込みがあり、verify が読んだのはその前の版**である。相互参照表は書かれたとおりに読めているので、`recovered` は `false`、`chainStop.kind` は `complete` のままで、ほかの項目には出ない | **必ず書く。**「署名なし」「署名 N 本」は前の版についての話で、切れた分に署名や変更があったかは分からない。完全なファイルの入手を促す。`afterEof.bytes` だけが正（`objects` は 0）のときは、`%%EOF` の後ろに余分なバイトがあるという観測だけを書く |
 
 `recovered: true` は「ライブラリがそのまま読めず、verify が組み立てた」の意味で、
 `refusal` にその理由（条文を名指しする文）が入る。**`refusal` の文面で分岐しない**
@@ -252,6 +253,7 @@ certificatePath 等）を取得する。解釈の背景知識として次の表�
 | POL-REJECT-INVALID / POL-REJECT-REVOKED | ダイジェスト不一致・署名検証失敗・失効 | 原因を verify_signatures の notes で特定して解説。pdf-verify-mcp 0.27.0 以降、失効（`revoked`）の署名は `verdict: indeterminate` になり、POL-REVIEW-INDETERMINATE も同時に出る。「改ざん」とは書かず、「失効より前の署名だと示す材料が無い」と説明する |
 | POL-REVIEW-INDETERMINATE | 未対応形式 or 検証未完了 | 下記の切り分けへ |
 | POL-REVIEW-UNSIGNED-REQUIRED / POL-CAUTION-UNSIGNED | 真正性の技術的裏付けなし | 入手経路など他の補強手段を提案 |
+| POL-REVIEW-SIGNATURES-NOT-READ | 署名を探しきれなかった。**「署名なし」ではない。** 理由は 3 つあり、`reason` と `facts.note` が名指しする: (1) 暗号化されていて鍵を導けない、(2) 相互参照表を組み直し、参照先のオブジェクトがファイルに無い（`scope.missingObjects`）、(3) 最後の `%%EOF` の後ろにオブジェクトの定義がある（`scope.afterEof.objects` が 1 以上。pdf-verify-mcp 0.48.0+） | (1) はパスワードの入手、(2)(3) は完全なファイルの入手を促す。(3) は ISO 32000-2 の要求から出る判定ではなく、verify の方針である（§7.5.5 が求めるのは、ファイルの最後の行が `%%EOF` だけであること）。「増分更新が途中で切れた」は見立てとして書き、断定しない。(3) で署名が見つかっているとき（`facts.signatures` が配列）は、その署名の検証結果を前の版のものとして報告し、後から足された署名や変更が欠けているかもしれないと書く。`facts.signatures` が `null` のときは、署名の有無を書かない |
 | POL-CAUTION-REVOCATION-UNKNOWN | 失効情報が確認できなかった | 「失効していない」とは言えない。verify_signatures の `revocation.detail` で理由を確かめて説明する。埋め込みデータが無い → online 再試行を検討。「too old」（`thisUpdate` が `revocationFreshness` より古い）→ 失効情報の発行時刻（`revocation.thisUpdate`）と検証時刻（`validationTime`）を示す。許容幅を広げるかはユーザーに判断を委ねる。「NOT verified」→ 失効情報の署名を検証できなかった。発行 CA 以外が発行した OCSP 応答者なら、その応答者の証明書を利用者が設定（`PDF_VERIFY_TRUSTED_OCSP_RESPONDERS`）すれば解決するかを尋ねる。中間 CA の結果は `trust.chainRevocation` にある |
 | POL-CAUTION-REVOKED-AFTER-SIGNING | 署名者証明書は失効しているが、タイムスタンプが失効より前の署名であることを示している（pdf-verify-mcp 0.27.0+） | 署名は有効と説明してよい。ただし証明書は現在失効しているので、この証明書による新しい署名は信用しない旨を添える。`validationTime` と `revocation.revocationTime` を示す |
 | POL-CAUTION-REDACT-PENDING（pdf-verify-mcp 0.30.0+） | `/Subtype /Redact` の注釈がファイルに残っている。ISO 32000-2 §12.5.6.23 により、黒塗りを**適用**すると注釈も対象の内容も取り除かれる。残っているのは、黒塗りが途中で止まっているということ | 「黒塗りの作業が完了していない。注釈が示す内容はファイルに残っており、取り出せる」と書く。本数は `facts.content.redactAnnotations`、overlay が用意されていた本数は `redactWithOverlay`。黒塗り済みとして届いた文書なら、**適用した版の再送**を求める。個人情報を含む文書は適用済みの版が届くまで受入を保留する。🔴 **残っている内容を抽出・表示しない**（露出の経路を増やさない）。黒い矩形の見た目から黒塗りの有無を推定しない — 描画と Redact 注釈は別物 |
@@ -353,7 +355,7 @@ indeterminate の切り分け: cms の error / notes を読む → SubFilter 未
    | `revisionChain.status` | 書いてよいこと |
    |---|---|
    | `complete` | 「全履歴」。**ここだけ**「一覧に出てこない = 行われていない」と書ける |
-   | `partial` | 「辿れた範囲の履歴」。`missing` が `'oldest'`（元版側）/ `'newest'`（最後の追記）を名指す |
+   | `partial` | 「辿れた範囲の履歴」。`missing` が `'oldest'`（元版側）/ `'newest'`（最後の追記）を名指す。`'newest'` は、最後の `startxref` が読める節を指していなかったときと、最後の `%%EOF` の後ろにオブジェクトの定義があるとき（`scope.afterEof.objects` が 1 以上。pdf-verify-mcp 0.48.0+）に入る |
    | `unwalkable` | 「未確認」。`revisions` は null。**「変更なし」ではない** |
 
    🔴 **`revisionCount` を「保存回数」として引用する前に `revisionCountAgreement` を読む**（v0.17.0+）。
