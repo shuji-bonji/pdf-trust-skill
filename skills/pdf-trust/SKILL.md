@@ -53,6 +53,11 @@ PDF family の trust 層を担う Skill。自前の検証ロジックは持た�
 
 Phase 5 の「警告・制限事項」に挙げた必須の行のうち、答えに関わるものは短い報告にも書く。たとえば署名を `valid` と書くなら、`trust` の行（身元は未評価、など）を省かない。
 
+「署名はある？」には、`evaluate_policy` の `facts.signatureCount` と `facts.signatures` で答える。reader の `summarize` の
+`hasSignatures` や `inspect_signatures` の `totalFields` だけで答えない。trailer の `/Root` が向け直されたファイルでは、
+verify が署名を見つけていても reader は 0 本と返す（Phase 2.5 の 1）。2 つの値が合わないときは verify の値で答え、
+合わなかったことを「読んだ範囲」の行に書く。
+
 #### 2 つのファイルを比べる
 
 1. 2 つのファイルそれぞれに `evaluate_policy` を呼ぶ（上の 1）。
@@ -67,7 +72,7 @@ Phase 5 の「警告・制限事項」に挙げた必須の行のうち、答え
 
 | MCP | 必須/任意 | 役割 |
 |---|---|---|
-| pdf-verify-mcp（**v0.53.0+ 推奨**・出力の形は v0.21.0+ が前提） | **必須** | `evaluate_policy` による 4 値判定・署名検証・改ざん検知・PAdES レベル・PDF/A 検証・PDF/UA 検証（`validate_conformance` の `flavour: "pdfua-1"`）。**v0.10.0 で `verify_integrity` にリビジョン間のオブジェクト単位差分**が入り、**v0.11.0 で PDF/A-4（`pdfa-4` / `pdfa-4e` / `pdfa-4f`）が受けられるようになった**（下記「署名後の変更の特定」）。**v0.15.0 で xref チェーンの歩き方が是正され、追えない `/Prev` を完全なチェーンとして飲み込まなくなった** — 全履歴を約束する legal / medical では**この版以降でないと報告書が書けない**（下記 Phase 2.5 の 2）。**v0.16.0 で `verify_integrity` が `revisionChain` を返すようになった** — それまでは打ち切りが `notes` の英文にしか出ておらず、「全履歴を約束してよいか」を**散文の照合で決めていた**。**v0.17.0 で `revisionCountAgreement` が返るようになった** — `revisionCount`（startxref の個数）と `revisions.length` の食い違いに説明が付いているかをフィールドで読める（下記 Phase 2.5 の 2）。v0.7.0〜0.9 は差分が無いだけで **verdict は同一**（ルール表は不変。advisory は 0.7.1 / 0.8.0 で追加）。v0.7.0 未満は evaluate_policy が無くフォールバック手動判定に縮退。**v0.20.0 で全ツールの報告の先頭に `scope`（判定の射程）が入った** —— 相互参照表を組み直した文書かどうかがここでしか分からない（Phase 1.5）。**v0.20.0 で、条文を名指しする拒否の `code` が `INTERNAL_ERROR` から `PARSE_FAILED` に変わった** —— それ以前は所見と故障が同じ code で返っていた。**v0.33.0 でエラー応答が family の形になる** —— `PARSE_FAILED` は `INVALID_PDF`、`FILE_NOT_FOUND` は `DOC_NOT_FOUND`、`suggestion` は `hint`、`error` は `true` から英語の 1 文に変わる。0.33.x のあいだは旧名も併記される（下記 Phase 2 の後の 🔴）。**v0.21.0 で `verify_signatures` と `detect_pades_level` の JSON の最上位が配列から辞書になった**（`{ scope, signatures: [...] }` / `{ scope, levels: [...] }`）。署名の一覧だけを読んでいると、一覧が不完全であることに気づけないため。**v0.29.0 で JSON の応答を文字数で切らなくなった** — それまでは 25,000 文字で構造の途中で切れ、`isError: false` のまま読めない本文が届いていた。代わりに配列ごとに件数の上限（署名・リビジョン 32、違反・結果 200）が掛かり、切ったときは配列の隣に `xxxTruncated: { returned, total }` が出る（下記 Phase 2.5 の表）。**v0.27.0 で失効と検証時刻の判定が ISO 32000-2 §12.8.3.4.5・§12.8.3.4.6 に合わせて変わり、v0.28.0 で失効情報の鮮度（`revocationFreshness`。0.37.x までの名前は `revocation_freshness`）が入った**（下記の失効確認の引数と POL-CAUTION-REVOKED-AFTER-SIGNING の行）。v0.26.x 以前は、タイムスタンプが失効より前を示す署名も `invalid` と返す。**v0.30.0 で `evaluate_policy` の `facts.content`（内容目録）と 2 つのルール `POL-CAUTION-REDACT-PENDING` / `POL-CAUTION-ACTIVE-CONTENT` が入った** —— Redact 注釈の残存（黒塗り未完了）と、文書が持つ動くアクション（JavaScript / Launch / GoToR / SubmitForm）が判定に乗る（下記 Phase 2 の表）。それ以前の版ではこの 2 つは判定に入らず、`facts.content` も無い。**v0.36.0 で、読むフォルダーの設定が必須になり、`trust_anchors`・`trusted_ocsp_responders` の引数が外れた** —— 信頼アンカーは利用者がサーバーに設定する（下記「前提 MCP」の後段と Phase 0）。**v0.38.0 で引数の名前が camelCase になった**（`filePath`・`responseFormat`・`checkRevocation`・`revocationFreshness`）。この Skill は新しい名前で書いている。0.37.x 以前は `file_path`・`response_format`・`check_revocation`・`revocation_freshness` で渡す。0.38.x は旧名も受け付けて応答の最後に案内を足し、0.39.0 で旧名を断る。応答の最初の項目 `file_path` は変わっていない **v0.51.0〜v0.53.0 で、認証署名（DocMDP）の後の変更の判定が 3 か所変わった** —— v0.51.0 は trailer の `/Root` を別のカタログに向け直した増分を `violated` にし、`revisions[].trailerChanges` を返す。v0.52.0 は P=2・P=3 の文書に足した見える署名と、フォームの記入の外観を `permitted` にする。v0.53.0 は、タグ付きの P=3 の文書に足した注釈に伴う構造木の追加を `permitted` にする。それより前の版では、同じ文書の `violationAssessment` が違う値になる（下記 Phase 2.5 の 5・6）。 |
+| pdf-verify-mcp（**v0.53.0+ 推奨**・出力の形は v0.21.0+ が前提） | **必須** | `evaluate_policy` による 4 値判定・署名検証・改ざん検知・PAdES レベル・PDF/A 検証・PDF/UA 検証（`validate_conformance` の `flavour: "pdfua-1"`）。**v0.10.0 で `verify_integrity` にリビジョン間のオブジェクト単位差分**が入り、**v0.11.0 で PDF/A-4（`pdfa-4` / `pdfa-4e` / `pdfa-4f`）が受けられるようになった**（下記「署名後の変更の特定」）。**v0.15.0 で xref チェーンの歩き方が是正され、追えない `/Prev` を完全なチェーンとして飲み込まなくなった** — 全履歴を約束する legal / medical では**この版以降でないと報告書が書けない**（下記 Phase 2.5 の 2）。**v0.16.0 で `verify_integrity` が `revisionChain` を返すようになった** — それまでは打ち切りが `notes` の英文にしか出ておらず、「全履歴を約束してよいか」を**散文の照合で決めていた**。**v0.17.0 で `revisionCountAgreement` が返るようになった** — `revisionCount`（startxref の個数）と `revisions.length` の食い違いに説明が付いているかをフィールドで読める（下記 Phase 2.5 の 2）。v0.7.0〜0.9 は差分が無いだけで **verdict は同一**（ルール表は不変。advisory は 0.7.1 / 0.8.0 で追加）。v0.7.0 未満は evaluate_policy が無くフォールバック手動判定に縮退。**v0.20.0 で全ツールの報告の先頭に `scope`（判定の射程）が入った** —— 相互参照表を組み直した文書かどうかがここでしか分からない（Phase 1.5）。**v0.20.0 で、条文を名指しする拒否の `code` が `INTERNAL_ERROR` から `PARSE_FAILED` に変わった** —— それ以前は所見と故障が同じ code で返っていた。**v0.33.0 でエラー応答が family の形になる** —— `PARSE_FAILED` は `INVALID_PDF`、`FILE_NOT_FOUND` は `DOC_NOT_FOUND`、`suggestion` は `hint`、`error` は `true` から英語の 1 文に変わる。0.33.x のあいだは旧名も併記される（下記 Phase 2 の後の 🔴）。**v0.21.0 で `verify_signatures` と `detect_pades_level` の JSON の最上位が配列から辞書になった**（`{ scope, signatures: [...] }` / `{ scope, levels: [...] }`）。署名の一覧だけを読んでいると、一覧が不完全であることに気づけないため。**v0.29.0 で JSON の応答を文字数で切らなくなった** — それまでは 25,000 文字で構造の途中で切れ、`isError: false` のまま読めない本文が届いていた。代わりに配列ごとに件数の上限（署名・リビジョン 32、違反・結果 200）が掛かり、切ったときは配列の隣に `xxxTruncated: { returned, total }` が出る（下記 Phase 2.5 の表）。**v0.27.0 で失効と検証時刻の判定が ISO 32000-2 §12.8.3.4.5・§12.8.3.4.6 に合わせて変わり、v0.28.0 で失効情報の鮮度（`revocationFreshness`。0.37.x までの名前は `revocation_freshness`）が入った**（下記の失効確認の引数と POL-CAUTION-REVOKED-AFTER-SIGNING の行）。v0.26.x 以前は、タイムスタンプが失効より前を示す署名も `invalid` と返す。**v0.30.0 で `evaluate_policy` の `facts.content`（内容目録）と 2 つのルール `POL-CAUTION-REDACT-PENDING` / `POL-CAUTION-ACTIVE-CONTENT` が入った** —— Redact 注釈の残存（黒塗り未完了）と、文書が持つ動くアクション（JavaScript / Launch / GoToR / SubmitForm）が判定に乗る（下記 Phase 2 の表）。それ以前の版ではこの 2 つは判定に入らず、`facts.content` も無い。**v0.36.0 で、読むフォルダーの設定が必須になり、`trust_anchors`・`trusted_ocsp_responders` の引数が外れた** —— 信頼アンカーは利用者がサーバーに設定する（下記「前提 MCP」の後段と Phase 0）。**v0.38.0 で引数の名前が camelCase になった**（`filePath`・`responseFormat`・`checkRevocation`・`revocationFreshness`）。この Skill は新しい名前で書いている。0.37.x 以前は `file_path`・`response_format`・`check_revocation`・`revocation_freshness` で渡す。0.38.x は旧名も受け付けて応答の最後に案内を足し、0.39.0 で旧名を断る。応答の最初の項目 `file_path` は変わっていない。**v0.51.0〜v0.53.0 で、認証署名（DocMDP）の後の変更の判定が 3 か所変わった** —— v0.51.0 は trailer の `/Root` を別のカタログに向け直した増分を `violated` にし、`revisions[].trailerChanges` を返す。v0.52.0 は P=2・P=3 の文書に足した見える署名と、フォームの記入の外観を `permitted` にする。v0.53.0 は、タグ付きの P=3 の文書に足した注釈に伴う構造木の追加を `permitted` にする。それより前の版では、同じ文書の `violationAssessment` が違う値になる（下記 Phase 2.5 の 5・6）。 |
 | pdf-reader-mcp（**v0.39.0+ 推奨**。この Skill が書く引数名 `filePath` などは v0.39.0 から） | 任意（**位置特定が要るなら実質必須**） | 署名フィールド構造・メタデータ。**v0.10.0 の `locate_objects`** で「変わったオブジェクト」を「ページ + 矩形」に落とせる。※ PDF/UA 検証は verify の `validate_conformance` へ移管済み（reader の `validate_tagged` / `validate_metadata` は 0.17.0 で削除済み） |
 | pdf-spec-mcp | 任意 | 逸脱時の ISO 32000 根拠引用 |
 | houki-egov / houki-nta / tax-law / labor-law | 任意 | 法令根拠（プロファイルが指定） |
@@ -139,7 +144,10 @@ reader もここを読める）、または 3 サーバー共通の `~/.config/p
 
 - 信頼アンカー（信頼する CA 証明書）が verify に設定されているか → 下の「信頼アンカーは利用者が設定する」
 - 長期保存が目的に含まれるか（「保存」「アーカイブ」「電帳法」「10年」等）→ Phase 3 の長期保存チェックを追加
-- 暗号化 PDF でパスワードを知っているか → `password` パラメータで渡す
+- 暗号化 PDF でパスワードを知っているか → `password` パラメータで渡す。利用者が名指ししたファイルにだけ渡す。
+  同じ依頼の別の暗号化ファイルには、利用者に聞かずに試さない（合わなかったときは、取り違えでないかを利用者に確かめる）
+- プロファイルを決めるための `summarize` が `ENCRYPTED_PDF` で断られたときは、中身を根拠にできない。
+  依頼文とファイル名で決まらなければ `general` で進め、報告に「暗号化されていて中身を読めなかったので `general`」と書く
 
 #### 信頼アンカーは利用者が設定する（pdf-verify-mcp 0.36.0〜）
 
@@ -211,6 +219,15 @@ firedRules / advisories を「なぜこの判定になったか」の解説材�
 ファイル（reject / human_review_required）を特定し、Phase 2 以降の深掘りは
 問題のあるファイルに絞る（全件深掘りは時間と文脈の無駄遣い）。
 
+🔴 **絞り込みの例外: 認証署名の後に何かが足されたファイルは、`verdict` にかかわらず Phase 2.5 を行う。**
+条件は evaluate_policy の facts だけで決まる: `facts.certification` が `null` でなく、
+`facts.signaturesWithLaterChanges` が空でない。このファイルは `verdict` が `use_with_caution` でも、
+`verify_integrity` を呼んで Phase 2.5 の 1 と 5 を行う。認証の後に足された見える署名が本文を
+覆っていても、`certification.violationAssessment` は `permitted` で、`verdict` は変わらない。
+`changes[]` を読まないと、足されたことが報告に出ない。
+`facts.certification` が `null` のファイルと、`facts.signaturesWithLaterChanges` が `[]` のファイルは
+この例外に当たらないので、深掘りを増やさない。1 つのファイルの監査でも、同じ条件で Phase 2.5 を行う。
+
 🔴 **ただし、プロファイルの references が「必須チェック」に挙げるものは、一括でも省かない。**
 evaluate_policy の facts で答えが出ている項目は、facts を根拠にしてよい。evaluate_policy は
 内部で verify_integrity と同じ検査を行うので、たとえば contract の `verify_integrity` は、
@@ -255,8 +272,10 @@ certificatePath 等）を取得する。解釈の背景知識として次の表�
 | POL-CAUTION-TRUST-UNTRUSTED | 署名は有効だが、チェーンが設定されたアンカーに到達しない | 中間 CA 不足か、アンカー相違。trust.detail を確認。**この文書の相手の CA が、設定に入っているか**を利用者に確かめる —— 別の相手のためのアンカーだけが設定されているときも、この行が発火する（Phase 0）。「署名者が信頼できない」とは書かない |
 | POL-REJECT-INVALID / POL-REJECT-REVOKED | ダイジェスト不一致・署名検証失敗・失効 | 原因を verify_signatures の notes で特定して解説。pdf-verify-mcp 0.27.0 以降、失効（`revoked`）の署名は `verdict: indeterminate` になり、POL-REVIEW-INDETERMINATE も同時に出る。「改ざん」とは書かず、「失効より前の署名だと示す材料が無い」と説明する。**ファイルが署名したときより短い場合**もここに入る: 署名の `notes` に `ByteRange out of bounds for file of N bytes` があり、`bytesAfterSignedRange` が負の数で、`scope.recovered` が `true`・`scope.refusal` が §7.5.5（ファイルの最後の行は `%%EOF`）を名指ししている。このときは「署名が覆うと書いている範囲が、ファイルの長さを超えている。ファイルの終わりが欠けている見込みがある」と書き、完全なファイルの入手を促す。「改ざん」とも「途中で切れた」とも断定しない。ほかの署名が `valid` なら、その結果も署名ごとに書く |
 | POL-REVIEW-INDETERMINATE | 未対応形式 or 検証未完了 | 下記の切り分けへ |
+| POL-REVIEW-DOCMDP-VIOLATION | 認証署名（DocMDP）の後の増分に、その P が許さない変更がある（`facts.certification.violationAssessment: "violated"`）。**署名そのものの `verdict` は `valid` のまま**である。署名の `/ByteRange` が指す範囲のバイト列は変わっておらず、変更はその後ろに足されているためである。verify の `notes` は、この場合に署名を無効にすると定める ISO 32000-2 Table 257 の文を引用するが、verify は総合判定を `reject` にせず `human_review_required` にする。足された変更が何かを人が確かめる、という verify の方針である | `assessmentReason` を写し、Phase 2.5 で何が変わったかを特定する（`trailerChanges` の `key: "Root"` があれば最初に書く）。推奨アクションに次の 3 つを書く: (1) 送付元に、認証の後の変更に心当たりがあるかを確かめる、(2) 認証署名の後に何も足されていない版の再送を求める、(3) **今のファイルを開いて表示される内容を、署名された内容として扱わない**。「署名は有効」とだけ書いて終えない。「署名が無効」とも書かない（`verdict` は `valid`）。「署名は有効だが、認証の後に許されていない変更がある」と 2 つを並べて書く |
+| POL-REVIEW-DOCMDP-INDETERMINATE | 認証署名の後の変更が P の範囲に収まるかを、verify が判定できなかった（`violationAssessment: "indeterminate"`）。合格ではない | `assessmentReason` を写す。「違反」とも「違反なし」とも書かない。Phase 2.5 で読めた範囲の変更を書き、人による確認を勧める |
 | POL-REVIEW-UNSIGNED-REQUIRED / POL-CAUTION-UNSIGNED | 真正性の技術的裏付けなし | 入手経路など他の補強手段を提案 |
-| POL-REVIEW-SIGNATURES-NOT-READ | 署名を探しきれなかった。**「署名なし」ではない。** 理由は 3 つあり、`reason` と `facts.note` が名指しする: (1) 暗号化されていて鍵を導けない、(2) 相互参照表を組み直し、参照先のオブジェクトがファイルに無い（`scope.missingObjects`）、(3) 最後の `%%EOF` の後ろにオブジェクトの定義がある（`scope.afterEof.objects` が 1 以上。pdf-verify-mcp 0.48.0+） | (1) はパスワードの入手、(2)(3) は完全なファイルの入手を促す。(3) は ISO 32000-2 の要求から出る判定ではなく、verify の方針である（§7.5.5 が求めるのは、ファイルの最後の行が `%%EOF` だけであること）。「増分更新が途中で切れた」は見立てとして書き、断定しない。(3) で署名が見つかっているとき（`facts.signatures` が配列）は、その署名の検証結果を前の版のものとして報告し、後から足された署名や変更が欠けているかもしれないと書く。`facts.signatures` が `null` のときは、署名の有無を書かない |
+| POL-REVIEW-SIGNATURES-NOT-READ | 署名を探しきれなかった。**「署名なし」ではない。** 理由は 3 つあり、`reason` と `facts.note` が名指しする: (1) 暗号化されていて鍵を導けない、(2) 相互参照表を組み直し、参照先のオブジェクトがファイルに無い（`scope.missingObjects`）、(3) 最後の `%%EOF` の後ろにオブジェクトの定義がある（`scope.afterEof.objects` が 1 以上。pdf-verify-mcp 0.48.0+） | (1) はパスワードの入手、(2)(3) は完全なファイルの入手を促す。(1) で `reason` が "the password that was passed does not match it" と書いているとき（pdf-verify-mcp 0.52.1+）は、パスワードを渡したが合わなかった場合である。「パスワードが無い」ではなく「渡したパスワードが一致しなかった」と書き、送付元に正しいパスワードを確かめるよう勧める（大文字と小文字、前後の空白、別のファイルのパスワードとの取り違え）。`scope.refusal` の文は、パスワードを渡したときも渡していないときも同じなので、区別には使わない。(3) は ISO 32000-2 の要求から出る判定ではなく、verify の方針である（§7.5.5 が求めるのは、ファイルの最後の行が `%%EOF` だけであること）。「増分更新が途中で切れた」は見立てとして書き、断定しない。(3) で署名が見つかっているとき（`facts.signatures` が配列）は、その署名の検証結果を前の版のものとして報告し、後から足された署名や変更が欠けているかもしれないと書く。`facts.signatures` が `null` のときは、署名の有無を書かない |
 | POL-CAUTION-REVOCATION-UNKNOWN | 失効情報が確認できなかった | 「失効していない」とは言えない。verify_signatures の `revocation.detail` で理由を確かめて説明する。埋め込みデータが無い → online 再試行を検討。「too old」（`thisUpdate` が `revocationFreshness` より古い）→ 失効情報の発行時刻（`revocation.thisUpdate`）と検証時刻（`validationTime`）を示す。許容幅を広げるかはユーザーに判断を委ねる。「NOT verified」→ 失効情報の署名を検証できなかった。発行 CA 以外が発行した OCSP 応答者なら、その応答者の証明書を利用者が設定（`PDF_VERIFY_TRUSTED_OCSP_RESPONDERS`）すれば解決するかを尋ねる。中間 CA の結果は `trust.chainRevocation` にある |
 | POL-CAUTION-REVOKED-AFTER-SIGNING | 署名者証明書は失効しているが、タイムスタンプが失効より前の署名であることを示している（pdf-verify-mcp 0.27.0+） | 署名は有効と説明してよい。ただし証明書は現在失効しているので、この証明書による新しい署名は信用しない旨を添える。`validationTime` と `revocation.revocationTime` を示す |
 | POL-CAUTION-REDACT-PENDING（pdf-verify-mcp 0.30.0+） | `/Subtype /Redact` の注釈がファイルに残っている。ISO 32000-2 §12.5.6.23 により、黒塗りを**適用**すると注釈も対象の内容も取り除かれる。残っているのは、黒塗りが途中で止まっているということ | 「黒塗りの作業が完了していない。注釈が示す内容はファイルに残っており、取り出せる」と書く。本数は `facts.content.redactAnnotations`、overlay が用意されていた本数は `redactWithOverlay`。黒塗り済みとして届いた文書なら、**適用した版の再送**を求める。個人情報を含む文書は適用済みの版が届くまで受入を保留する。🔴 **残っている内容を抽出・表示しない**（露出の経路を増やさない）。黒い矩形の見た目から黒塗りの有無を推定しない — 描画と Redact 注釈は別物 |
@@ -354,7 +373,14 @@ indeterminate の切り分け: cms の error / notes を読む → SubFilter 未
    trailer はオブジェクトではないので、`changes[]` には出ない。**`key: "Root"` で `changeClass: "content"`
    のときは、文書のカタログが別のオブジェクトに入れ替わっている** —— 読み手が開くページの木が
    丸ごと変わりうるので、`before`・`after`・`role`（違う項目の名前が入る）を報告に転記し、
-   変更の中で最初に書く。`key: "Info"` は文書情報の辞書の付け替えで、署名のたびに普通に起きる
+   変更の中で最初に書く。`key: "Info"` は文書情報の辞書の付け替えで、署名のたびに普通に起きる。
+   **`key: "Root"` があるファイルでは、reader と verify で署名の数が合わないことがある。**
+   reader は今の `/Root` が指すカタログを読むので、そこに `/AcroForm` が無ければ `summarize` は
+   `hasSignatures: false`、`inspect_signatures` は `totalFields: 0` を返す。verify は前のリビジョンの
+   署名を見つけて検証する。どちらも読んだとおりの値である。このときは**署名の有無と検証結果を verify の値で書き**、
+   reader の値は「今のカタログからは署名に届かない」という観測として添える。
+   「署名なし」と書かない。閲覧ソフトの署名の一覧に何も出ないことがある、とも書く。
+   認証のときの版のページに何が書かれていたかは、どのツールでも読めないので、「確かめていない」と書く
 2. 🔴 **`revisionChain.status` を読む。`revisions[]` が返ったことは「歩き切れた」ことを意味しない。**
    チェーンが途中で切れた場合も、最新セクションが読めず古い入口から入った場合も、
    リストは**短いまま返る**。しかもそのとき残った 1 件は「元版」扱いになるので、
@@ -409,7 +435,14 @@ indeterminate の切り分け: cms の error / notes を読む → SubFilter 未
    `form field appearance` で始まるものがあるときは、次を行う:
    - reader の `locate_objects` にその Widget の番号を渡し、ページと矩形（`basis: "annotation-rect"`）を得る
    - 報告に「認証の後に、p.N の [x1 y1 x2 y2] に見える署名（または記入）の外観が足された」と書く
-   - 矩形が本文（金額・当事者名・日付・条項）に重なるか、ページの大半を覆うときは、
+   - **本文に重なるかは、ページを描いて確かめる。** reader の `render_page` に `pages` でそのページを渡し、
+     返った画像で、矩形の位置に本文（金額・当事者名・日付・条項）があるかを見る。`read_text`・`search_text` は
+     座標を返さず、タグ無しの文書では `extract_structured_text` も空なので、文字の位置からは決められない。
+     画像で外観の上に文字が読めたときは、「描画では、この位置に『…』と見える」と書いてよい。
+     これは描画の観測であり、署名された内容としては書かない
+   - `render_page` を使えないとき（reader が無い、`RENDERER_NOT_AVAILABLE`、ページを描けなかった）は、
+     重なるかどうかを書かない。矩形とページの大きさだけを書き、「描画は見ていない」と「警告・制限事項」に書く
+   - 本文に重なるとき、矩形がページの大半を覆うとき、描画を見ていないときは、
      verdict を変えずに「推奨アクション」に**目視での確認**を書く。reader が無く矩形を取れないときは、
      取れなかったことを「警告・制限事項」に書く
 6. `assessmentReason` が、注釈に伴う構造木の追加を理由に `permitted` としたと書いているとき
