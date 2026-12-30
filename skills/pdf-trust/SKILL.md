@@ -67,7 +67,7 @@ Phase 5 の「警告・制限事項」に挙げた必須の行のうち、答え
 
 | MCP | 必須/任意 | 役割 |
 |---|---|---|
-| pdf-verify-mcp（**v0.38.0+ 推奨**・出力の形は v0.21.0+ が前提） | **必須** | `evaluate_policy` による 4 値判定・署名検証・改ざん検知・PAdES レベル・PDF/A 検証・PDF/UA 検証（`validate_conformance` の `flavour: "pdfua-1"`）。**v0.10.0 で `verify_integrity` にリビジョン間のオブジェクト単位差分**が入り、**v0.11.0 で PDF/A-4（`pdfa-4` / `pdfa-4e` / `pdfa-4f`）が受けられるようになった**（下記「署名後の変更の特定」）。**v0.15.0 で xref チェーンの歩き方が是正され、追えない `/Prev` を完全なチェーンとして飲み込まなくなった** — 全履歴を約束する legal / medical では**この版以降でないと報告書が書けない**（下記 Phase 2.5 の 2）。**v0.16.0 で `verify_integrity` が `revisionChain` を返すようになった** — それまでは打ち切りが `notes` の英文にしか出ておらず、「全履歴を約束してよいか」を**散文の照合で決めていた**。**v0.17.0 で `revisionCountAgreement` が返るようになった** — `revisionCount`（startxref の個数）と `revisions.length` の食い違いに説明が付いているかをフィールドで読める（下記 Phase 2.5 の 2）。v0.7.0〜0.9 は差分が無いだけで **verdict は同一**（ルール表は不変。advisory は 0.7.1 / 0.8.0 で追加）。v0.7.0 未満は evaluate_policy が無くフォールバック手動判定に縮退。**v0.20.0 で全ツールの報告の先頭に `scope`（判定の射程）が入った** —— 相互参照表を組み直した文書かどうかがここでしか分からない（Phase 1.5）。**v0.20.0 で、条文を名指しする拒否の `code` が `INTERNAL_ERROR` から `PARSE_FAILED` に変わった** —— それ以前は所見と故障が同じ code で返っていた。**v0.33.0 でエラー応答が family の形になる** —— `PARSE_FAILED` は `INVALID_PDF`、`FILE_NOT_FOUND` は `DOC_NOT_FOUND`、`suggestion` は `hint`、`error` は `true` から英語の 1 文に変わる。0.33.x のあいだは旧名も併記される（下記 Phase 2 の後の 🔴）。**v0.21.0 で `verify_signatures` と `detect_pades_level` の JSON の最上位が配列から辞書になった**（`{ scope, signatures: [...] }` / `{ scope, levels: [...] }`）。署名の一覧だけを読んでいると、一覧が不完全であることに気づけないため。**v0.29.0 で JSON の応答を文字数で切らなくなった** — それまでは 25,000 文字で構造の途中で切れ、`isError: false` のまま読めない本文が届いていた。代わりに配列ごとに件数の上限（署名・リビジョン 32、違反・結果 200）が掛かり、切ったときは配列の隣に `xxxTruncated: { returned, total }` が出る（下記 Phase 2.5 の表）。**v0.27.0 で失効と検証時刻の判定が ISO 32000-2 §12.8.3.4.5・§12.8.3.4.6 に合わせて変わり、v0.28.0 で失効情報の鮮度（`revocationFreshness`。0.37.x までの名前は `revocation_freshness`）が入った**（下記の失効確認の引数と POL-CAUTION-REVOKED-AFTER-SIGNING の行）。v0.26.x 以前は、タイムスタンプが失効より前を示す署名も `invalid` と返す。**v0.30.0 で `evaluate_policy` の `facts.content`（内容目録）と 2 つのルール `POL-CAUTION-REDACT-PENDING` / `POL-CAUTION-ACTIVE-CONTENT` が入った** —— Redact 注釈の残存（黒塗り未完了）と、文書が持つ動くアクション（JavaScript / Launch / GoToR / SubmitForm）が判定に乗る（下記 Phase 2 の表）。それ以前の版ではこの 2 つは判定に入らず、`facts.content` も無い。**v0.36.0 で、読むフォルダーの設定が必須になり、`trust_anchors`・`trusted_ocsp_responders` の引数が外れた** —— 信頼アンカーは利用者がサーバーに設定する（下記「前提 MCP」の後段と Phase 0）。**v0.38.0 で引数の名前が camelCase になった**（`filePath`・`responseFormat`・`checkRevocation`・`revocationFreshness`）。この Skill は新しい名前で書いている。0.37.x 以前は `file_path`・`response_format`・`check_revocation`・`revocation_freshness` で渡す。0.38.x は旧名も受け付けて応答の最後に案内を足し、0.39.0 で旧名を断る。応答の最初の項目 `file_path` は変わっていない |
+| pdf-verify-mcp（**v0.53.0+ 推奨**・出力の形は v0.21.0+ が前提） | **必須** | `evaluate_policy` による 4 値判定・署名検証・改ざん検知・PAdES レベル・PDF/A 検証・PDF/UA 検証（`validate_conformance` の `flavour: "pdfua-1"`）。**v0.10.0 で `verify_integrity` にリビジョン間のオブジェクト単位差分**が入り、**v0.11.0 で PDF/A-4（`pdfa-4` / `pdfa-4e` / `pdfa-4f`）が受けられるようになった**（下記「署名後の変更の特定」）。**v0.15.0 で xref チェーンの歩き方が是正され、追えない `/Prev` を完全なチェーンとして飲み込まなくなった** — 全履歴を約束する legal / medical では**この版以降でないと報告書が書けない**（下記 Phase 2.5 の 2）。**v0.16.0 で `verify_integrity` が `revisionChain` を返すようになった** — それまでは打ち切りが `notes` の英文にしか出ておらず、「全履歴を約束してよいか」を**散文の照合で決めていた**。**v0.17.0 で `revisionCountAgreement` が返るようになった** — `revisionCount`（startxref の個数）と `revisions.length` の食い違いに説明が付いているかをフィールドで読める（下記 Phase 2.5 の 2）。v0.7.0〜0.9 は差分が無いだけで **verdict は同一**（ルール表は不変。advisory は 0.7.1 / 0.8.0 で追加）。v0.7.0 未満は evaluate_policy が無くフォールバック手動判定に縮退。**v0.20.0 で全ツールの報告の先頭に `scope`（判定の射程）が入った** —— 相互参照表を組み直した文書かどうかがここでしか分からない（Phase 1.5）。**v0.20.0 で、条文を名指しする拒否の `code` が `INTERNAL_ERROR` から `PARSE_FAILED` に変わった** —— それ以前は所見と故障が同じ code で返っていた。**v0.33.0 でエラー応答が family の形になる** —— `PARSE_FAILED` は `INVALID_PDF`、`FILE_NOT_FOUND` は `DOC_NOT_FOUND`、`suggestion` は `hint`、`error` は `true` から英語の 1 文に変わる。0.33.x のあいだは旧名も併記される（下記 Phase 2 の後の 🔴）。**v0.21.0 で `verify_signatures` と `detect_pades_level` の JSON の最上位が配列から辞書になった**（`{ scope, signatures: [...] }` / `{ scope, levels: [...] }`）。署名の一覧だけを読んでいると、一覧が不完全であることに気づけないため。**v0.29.0 で JSON の応答を文字数で切らなくなった** — それまでは 25,000 文字で構造の途中で切れ、`isError: false` のまま読めない本文が届いていた。代わりに配列ごとに件数の上限（署名・リビジョン 32、違反・結果 200）が掛かり、切ったときは配列の隣に `xxxTruncated: { returned, total }` が出る（下記 Phase 2.5 の表）。**v0.27.0 で失効と検証時刻の判定が ISO 32000-2 §12.8.3.4.5・§12.8.3.4.6 に合わせて変わり、v0.28.0 で失効情報の鮮度（`revocationFreshness`。0.37.x までの名前は `revocation_freshness`）が入った**（下記の失効確認の引数と POL-CAUTION-REVOKED-AFTER-SIGNING の行）。v0.26.x 以前は、タイムスタンプが失効より前を示す署名も `invalid` と返す。**v0.30.0 で `evaluate_policy` の `facts.content`（内容目録）と 2 つのルール `POL-CAUTION-REDACT-PENDING` / `POL-CAUTION-ACTIVE-CONTENT` が入った** —— Redact 注釈の残存（黒塗り未完了）と、文書が持つ動くアクション（JavaScript / Launch / GoToR / SubmitForm）が判定に乗る（下記 Phase 2 の表）。それ以前の版ではこの 2 つは判定に入らず、`facts.content` も無い。**v0.36.0 で、読むフォルダーの設定が必須になり、`trust_anchors`・`trusted_ocsp_responders` の引数が外れた** —— 信頼アンカーは利用者がサーバーに設定する（下記「前提 MCP」の後段と Phase 0）。**v0.38.0 で引数の名前が camelCase になった**（`filePath`・`responseFormat`・`checkRevocation`・`revocationFreshness`）。この Skill は新しい名前で書いている。0.37.x 以前は `file_path`・`response_format`・`check_revocation`・`revocation_freshness` で渡す。0.38.x は旧名も受け付けて応答の最後に案内を足し、0.39.0 で旧名を断る。応答の最初の項目 `file_path` は変わっていない **v0.51.0〜v0.53.0 で、認証署名（DocMDP）の後の変更の判定が 3 か所変わった** —— v0.51.0 は trailer の `/Root` を別のカタログに向け直した増分を `violated` にし、`revisions[].trailerChanges` を返す。v0.52.0 は P=2・P=3 の文書に足した見える署名と、フォームの記入の外観を `permitted` にする。v0.53.0 は、タグ付きの P=3 の文書に足した注釈に伴う構造木の追加を `permitted` にする。それより前の版では、同じ文書の `violationAssessment` が違う値になる（下記 Phase 2.5 の 5・6）。 |
 | pdf-reader-mcp（**v0.39.0+ 推奨**。この Skill が書く引数名 `filePath` などは v0.39.0 から） | 任意（**位置特定が要るなら実質必須**） | 署名フィールド構造・メタデータ。**v0.10.0 の `locate_objects`** で「変わったオブジェクト」を「ページ + 矩形」に落とせる。※ PDF/UA 検証は verify の `validate_conformance` へ移管済み（reader の `validate_tagged` / `validate_metadata` は 0.17.0 で削除済み） |
 | pdf-spec-mcp | 任意 | 逸脱時の ISO 32000 根拠引用 |
 | houki-egov / houki-nta / tax-law / labor-law | 任意 | 法令根拠（プロファイルが指定） |
@@ -349,6 +349,12 @@ indeterminate の切り分け: cms の error / notes を読む → SubFilter 未
    連署文書（署名 1 と署名 2 の間に足されたもの）や legal / medical の「全履歴」要求には足りない。
    **件数を数値で引用するなら `responseFormat: "json"`** — markdown には `changeCount` /
    `changesTruncated` が出ない
+   **同じリビジョンの `trailerChanges` も読む**（verify v0.51.0+）。trailer の `/Root`・`/Info`・
+   `/Encrypt` のうち、値が前のリビジョンと違うものが `{ key, before, after, role, changeClass }` で並ぶ。
+   trailer はオブジェクトではないので、`changes[]` には出ない。**`key: "Root"` で `changeClass: "content"`
+   のときは、文書のカタログが別のオブジェクトに入れ替わっている** —— 読み手が開くページの木が
+   丸ごと変わりうるので、`before`・`after`・`role`（違う項目の名前が入る）を報告に転記し、
+   変更の中で最初に書く。`key: "Info"` は文書情報の辞書の付け替えで、署名のたびに普通に起きる
 2. 🔴 **`revisionChain.status` を読む。`revisions[]` が返ったことは「歩き切れた」ことを意味しない。**
    チェーンが途中で切れた場合も、最新セクションが読めず古い入口から入った場合も、
    リストは**短いまま返る**。しかもそのとき残った 1 件は「元版」扱いになるので、
@@ -392,6 +398,26 @@ indeterminate の切り分け: cms の error / notes を読む → SubFilter 未
 4. レポートには **`basis` を必ず転記する**。4 値の意味:
    `annotation-rect`（注釈自身の `/Rect` = 正確）/ `page-box`（ページの箱 = ページ全体）/
    `page-content-stream`（**ページ全体**。変更箇所ではない）/ `page-resource`（矩形は存在しない）
+5. 認証署名（DocMDP）のある文書では、`verify_integrity` の `certification.violationAssessment` と
+   **`assessmentReason` を対で転記する**。`violationAssessment` は 3 値で、`indeterminate` は
+   「判定できなかった」であって合格ではない。
+   🔴 **`permitted` は「後の変更が、その P が許す種類だった」という意味で、「認証のときと見た目が同じ」
+   という意味ではない。** verify v0.52.0+ は、認証の後に足された**見える署名フィールド**を、
+   位置と大きさがどこであっても `permitted` にする（ISO 32000-2 Table 257 は P=2 から署名を許し、
+   見える署名と見えない署名を分けていない）。その外観は本文の上に描かれる。
+   そこで、認証署名より後のリビジョンの `changes[]` に `role` が `form field widget` で始まるものか
+   `form field appearance` で始まるものがあるときは、次を行う:
+   - reader の `locate_objects` にその Widget の番号を渡し、ページと矩形（`basis: "annotation-rect"`）を得る
+   - 報告に「認証の後に、p.N の [x1 y1 x2 y2] に見える署名（または記入）の外観が足された」と書く
+   - 矩形が本文（金額・当事者名・日付・条項）に重なるか、ページの大半を覆うときは、
+     verdict を変えずに「推奨アクション」に**目視での確認**を書く。reader が無く矩形を取れないときは、
+     取れなかったことを「警告・制限事項」に書く
+6. `assessmentReason` が、注釈に伴う構造木の追加を理由に `permitted` としたと書いているとき
+   （verify v0.53.0+、タグ付きの P=3 の文書。`changes[]` に `role` が `annotation structure` で始まる
+   ものがある）は、その文を報告に写す。これは pdf-verify-mcp の
+   Table 257 の読み方で、仕様は構造木に触れていない。検証器によって結果が分かれる
+   （pyHanko は断り、EU DSS は警告つきで有効とする）ので、「ほかの検証器では違反と出ることがある」
+   と添える
 
 **「無い」と「分からない」を混ぜないための区別。どれも空・不在を根拠にしてはいけない**:
 
@@ -403,6 +429,9 @@ indeterminate の切り分け: cms の error / notes を読む → SubFilter 未
 | `revisionChain.missing: []` | **`status` が `complete` のときだけ**空になる。`unwalkable` では `["oldest","newest"]` が入る | 空を見て「何も欠けていない」と読む（`status` を先に見る） |
 | `revisionCountAgreement.status: "unaccounted"` | 数の食い違いに**ファイルから読めた説明が付かない**（線形化でも打ち切りでもない） | 「合法な食い違い」「誤差」として流す |
 | `objectChangesAfterLastSignature: []` | **`revisions: null` のときも、打ち切りで 1 件だけ残ったときも空になる**。空 ≠ 署名後に何も書かれていない | 空を「署名後の変更なし」と読む |
+| `changes: []` で `trailerChanges` が空でない（verify v0.51.0+） | この増分はオブジェクトを書かずに **trailer だけを変えた**。`key: "Root"` ならカタログの入れ替え | 「この増分は何も変えていない」 |
+| `trailerChanges` という項目が無い | verify が v0.51.0 より古い。trailer の変化は**見ていない** | 「trailer は変わっていない」 |
+| `certification.violationAssessment: "permitted"` | 後の変更が、P が許す**種類**だった。見える署名の位置と大きさは見ていない（Phase 2.5 の 5） | 「認証の後、見た目は変わっていない」 |
 | `changesTruncated: true` | 一覧は 25 件/リビジョンで打ち切り。真の総数は同じリビジョンの `changeCount`（`revisions[]` 側のフィールド） | 列挙した件数を全件として報告する |
 | `signaturesTruncated: { returned, total }`（`verify_signatures`、v0.29.0+） | 署名フィールドが 32 件を超えた。一覧に無い署名は**検証していない**（判定が無い） | 一覧の件数を署名数として報告する。一覧に無い署名を「無い」と書く。**`evaluate_policy` は全署名を検証している**ので、判定はそちらの `verdict` で言う |
 | `facts.signaturesTruncated`（`evaluate_policy`、v0.29.0+） | `verdict` は全署名で下されている。facts の一覧だけが 32 件で切れている | facts の件数を署名数として報告する（署名数は `facts.signatureCount`） |
